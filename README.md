@@ -1,4 +1,4 @@
-# Context.cv
+# Context
 
 MVP de hackathon inspirado no Curriculol: uma UI terminal premium que começa pelo upload do curriculo e transforma o perfil profissional em um hub de melhoria de candidatura.
 

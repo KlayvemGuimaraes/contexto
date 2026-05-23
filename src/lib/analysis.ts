@@ -84,7 +84,7 @@ export function buildAnalyzePrompt(input: AnalysisInput): string {
   return [
     "Você é um estrategista de carreira para candidatos tech early-career.",
     "Analise as evidências abaixo e gere SOMENTE JSON válido, sem markdown.",
-    "O produto chama Context.cv e precisa de recomendações específicas, acionáveis e em pt-BR.",
+    "O produto chama Context e precisa de recomendações específicas, acionáveis e em pt-BR.",
     "",
     "Schema obrigatório:",
     "{",
