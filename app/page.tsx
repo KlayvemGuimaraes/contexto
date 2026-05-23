@@ -107,6 +107,10 @@ const sourceAbbreviations: Record<SourceLabel, string> = {
 
 const jobTemplates = [
   {
+    label: "◇ AI ENGINEER",
+    text: "AI Engineer Pleno\n\nRequisitos:\n- Experiencia com Python, TypeScript e construcao de APIs para produtos de IA\n- Experiencia com LLMs, RAG, embeddings, bancos vetoriais e avaliacao de respostas\n- Conhecimento em agentes, function calling, prompt engineering e guardrails\n- Familiaridade com cloud, Docker, CI/CD, observabilidade e boas praticas de seguranca\n- Capacidade de transformar problemas de negocio em solucoes de IA confiaveis\n\nResponsabilidades:\n- Desenvolver features de IA generativa integradas ao produto\n- Construir pipelines de recuperacao, avaliacao e monitoramento de modelos\n- Criar APIs e ferramentas internas para automatizar fluxos operacionais\n- Medir qualidade, latencia, custo e impacto das solucoes de IA\n- Colaborar com produto, engenharia e operacoes para levar prototipos para producao",
+  },
+  {
     label: "{ } DEV NODE.JS",
     text: "Desenvolvedor Full Stack Senior\n\nRequisitos:\n- 5+ anos de experiencia com React e Node.js\n- Experiencia com TypeScript e testes automatizados\n- Conhecimento em arquitetura de microsservicos\n- Experiencia com AWS ou GCP\n\nResponsabilidades:\n- Desenvolver e manter aplicacoes web\n- Colaborar com equipes de design e produto\n- Garantir qualidade de codigo e performance",
   },
