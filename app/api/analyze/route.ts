@@ -24,6 +24,7 @@ export async function POST(request: Request) {
     input: validation.input,
     forceDemo,
     apiKey: openAIConfig.apiKey,
+    baseUrl: openAIConfig.baseUrl,
     model: openAIConfig.model,
   });
 

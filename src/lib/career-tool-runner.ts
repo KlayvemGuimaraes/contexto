@@ -29,6 +29,7 @@ export type CareerToolResponse<T> = {
 type RunOptions<TInput, TResult> = {
   input: TInput;
   apiKey?: string;
+  baseUrl?: string;
   forceDemo?: boolean;
   fetcher?: Fetcher;
   model?: string;
@@ -41,6 +42,7 @@ export async function analyzePublicProfile({
   kind,
   input,
   apiKey = getOpenAIConfig().apiKey,
+  baseUrl = getOpenAIConfig().baseUrl,
   forceDemo = false,
   fetcher = fetch,
   model = getOpenAIConfig().model,
@@ -48,6 +50,7 @@ export async function analyzePublicProfile({
   kind: PublicProfileKind;
   input: PublicProfileInput;
   apiKey?: string;
+  baseUrl?: string;
   forceDemo?: boolean;
   fetcher?: Fetcher;
   model?: string;
@@ -55,6 +58,7 @@ export async function analyzePublicProfile({
   return runCareerTool({
     input,
     apiKey,
+    baseUrl,
     forceDemo,
     fetcher,
     model,
@@ -67,12 +71,14 @@ export async function analyzePublicProfile({
 export async function recommendCertification({
   input,
   apiKey = getOpenAIConfig().apiKey,
+  baseUrl = getOpenAIConfig().baseUrl,
   forceDemo = false,
   fetcher = fetch,
   model = getOpenAIConfig().model,
 }: {
   input: CertificationInput;
   apiKey?: string;
+  baseUrl?: string;
   forceDemo?: boolean;
   fetcher?: Fetcher;
   model?: string;
@@ -80,6 +86,7 @@ export async function recommendCertification({
   return runCareerTool({
     input,
     apiKey,
+    baseUrl,
     forceDemo,
     fetcher,
     model,
@@ -92,12 +99,14 @@ export async function recommendCertification({
 export async function recommendProjects({
   input,
   apiKey = getOpenAIConfig().apiKey,
+  baseUrl = getOpenAIConfig().baseUrl,
   forceDemo = false,
   fetcher = fetch,
   model = getOpenAIConfig().model,
 }: {
   input: ProjectIdeasInput;
   apiKey?: string;
+  baseUrl?: string;
   forceDemo?: boolean;
   fetcher?: Fetcher;
   model?: string;
@@ -105,6 +114,7 @@ export async function recommendProjects({
   return runCareerTool({
     input,
     apiKey,
+    baseUrl,
     forceDemo,
     fetcher,
     model,
@@ -117,6 +127,7 @@ export async function recommendProjects({
 async function runCareerTool<TInput, TResult>({
   input,
   apiKey,
+  baseUrl = getOpenAIConfig().baseUrl,
   forceDemo = false,
   fetcher = fetch,
   model = getOpenAIConfig().model,
@@ -129,7 +140,7 @@ async function runCareerTool<TInput, TResult>({
   }
 
   try {
-    const response = await fetcher("https://api.openai.com/v1/chat/completions", {
+    const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
