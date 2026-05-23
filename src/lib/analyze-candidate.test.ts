@@ -17,23 +17,30 @@ describe("analyzeCandidate", () => {
   it("accepts OPEN_API env aliases used by the local .env file", () => {
     const originalKey = process.env.OPEN_API_KEY;
     const originalModel = process.env.OPEN_API_MODEL;
+    const originalBaseUrl = process.env.OPEN_API_BASE_URL;
     const originalOpenAIKey = process.env.OPENAI_API_KEY;
     const originalOpenAIModel = process.env.OPENAI_MODEL;
+    const originalOpenAIBaseUrl = process.env.OPENAI_BASE_URL;
 
     process.env.OPENAI_API_KEY = "";
     process.env.OPENAI_MODEL = "";
+    process.env.OPENAI_BASE_URL = "";
     process.env.OPEN_API_KEY = "sk-alias";
     process.env.OPEN_API_MODEL = "gpt-alias";
+    process.env.OPEN_API_BASE_URL = "https://example.test/v1";
 
     expect(getOpenAIConfig()).toEqual({
       apiKey: "sk-alias",
       model: "gpt-alias",
+      baseUrl: "https://example.test/v1",
     });
 
     process.env.OPEN_API_KEY = originalKey;
     process.env.OPEN_API_MODEL = originalModel;
+    process.env.OPEN_API_BASE_URL = originalBaseUrl;
     process.env.OPENAI_API_KEY = originalOpenAIKey;
     process.env.OPENAI_MODEL = originalOpenAIModel;
+    process.env.OPENAI_BASE_URL = originalOpenAIBaseUrl;
   });
 
   it("returns demo analysis without calling the model when fallback is required", async () => {
@@ -58,7 +65,7 @@ describe("analyzeCandidate", () => {
     });
   });
 
-  it("calls the OpenAI chat completions API and normalizes the model output", async () => {
+  it("calls the configured chat completions API and normalizes the model output", async () => {
     const fetcher = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -81,12 +88,13 @@ describe("analyzeCandidate", () => {
     const result = await analyzeCandidate({
       input,
       apiKey: "sk-test",
+      baseUrl: "https://integrate.api.nvidia.com/v1",
       forceDemo: false,
       fetcher,
     });
 
     expect(fetcher).toHaveBeenCalledWith(
-      "https://api.openai.com/v1/chat/completions",
+      "https://integrate.api.nvidia.com/v1/chat/completions",
       expect.objectContaining({
         method: "POST",
         headers: expect.objectContaining({

@@ -12,6 +12,7 @@ type Fetcher = typeof fetch;
 type AnalyzeCandidateOptions = {
   input: AnalysisInput;
   apiKey?: string;
+  baseUrl?: string;
   forceDemo?: boolean;
   fetcher?: Fetcher;
   model?: string;
@@ -26,6 +27,9 @@ export type AnalyzeCandidateResult = {
 export function getOpenAIConfig() {
   return {
     apiKey: firstPresent(process.env.OPENAI_API_KEY, process.env.OPEN_API_KEY),
+    baseUrl:
+      firstPresent(process.env.OPENAI_BASE_URL, process.env.OPEN_API_BASE_URL) ??
+      "https://api.openai.com/v1",
     model: firstPresent(process.env.OPENAI_MODEL, process.env.OPEN_API_MODEL) ?? "gpt-4.1-mini",
   };
 }
@@ -33,6 +37,7 @@ export function getOpenAIConfig() {
 export async function analyzeCandidate({
   input,
   apiKey,
+  baseUrl = getOpenAIConfig().baseUrl,
   forceDemo = false,
   fetcher = fetch,
   model = getOpenAIConfig().model,
@@ -45,7 +50,7 @@ export async function analyzeCandidate({
   }
 
   try {
-    const response = await fetcher("https://api.openai.com/v1/chat/completions", {
+    const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
