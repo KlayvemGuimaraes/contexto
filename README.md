@@ -15,10 +15,10 @@ Acesse `http://localhost:3000`.
 
 1. Home estilo Curricu.lol com CTA de analise.
 2. Upload de curriculo em PDF/DOCX ou texto colado manualmente.
-3. Contexto extra: LinkedIn, GitHub e portfolio.
-4. Descricao da vaga com templates laterais.
-5. Loading teatral com 3 agentes.
-6. Resultado com score, lacunas, fontes e snippets.
+3. Descricao da vaga com templates laterais.
+4. Loading teatral com 3 agentes.
+5. Resultado com score, lacunas, fontes e snippets.
+6. Funcionalidade separada: Base Contextual para melhorar LinkedIn, GitHub e portfolio.
 
 ## IA
 

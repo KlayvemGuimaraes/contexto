@@ -164,7 +164,7 @@ export default function Home() {
       setUploadedFile(`${payload.fileName} · ${payload.charCount.toLocaleString("pt-BR")} caracteres`);
       setUploadStatus("done");
       window.localStorage.setItem("context-cv:last-resume", payload.text);
-      window.setTimeout(() => setStep("context"), 420);
+      window.setTimeout(() => setStep("job"), 420);
     } catch (error) {
       setUploadStatus("error");
       setUploadError(
@@ -199,7 +199,7 @@ export default function Home() {
     const resume = manualResume.trim() || form.resume.trim();
     setForm((current) => ({ ...current, resume }));
     setUploadedFile("texto colado manualmente");
-    setStep("context");
+    setStep("job");
   }
 
   async function startAnalysis(event: FormEvent<HTMLFormElement>) {
@@ -243,7 +243,12 @@ export default function Home() {
 
   return (
     <main className={`app app--${step}`}>
-      {step === "home" ? <HomeScreen onStart={() => setStep("upload")} /> : null}
+      {step === "home" ? (
+        <HomeScreen
+          onContext={() => setStep("context")}
+          onStart={() => setStep("upload")}
+        />
+      ) : null}
       {step === "upload" ? (
         <UploadScreen
           canContinueResume={canContinueResume}
@@ -268,8 +273,9 @@ export default function Home() {
         <ContextScreen
           contextCompletion={contextCompletion}
           form={form}
-          onBack={() => setStep("upload")}
-          onContinue={() => setStep("job")}
+          onBack={() => setStep("home")}
+          onContinue={() => setStep("home")}
+          onStartResume={() => setStep("upload")}
           onUpdate={updateField}
         />
       ) : null}
@@ -278,7 +284,7 @@ export default function Home() {
           analysisError={analysisError}
           canAnalyze={canAnalyze}
           form={form}
-          onBack={() => setStep("context")}
+          onBack={() => setStep("upload")}
           onSubmit={startAnalysis}
           onTemplate={(value) => updateField("jobDescription", value)}
           onUpdate={updateField}
@@ -304,7 +310,13 @@ export default function Home() {
   );
 }
 
-function HomeScreen({ onStart }: { onStart: () => void }) {
+function HomeScreen({
+  onContext,
+  onStart,
+}: {
+  onContext: () => void;
+  onStart: () => void;
+}) {
   return (
     <section className="home-screen">
       <header className="nav">
@@ -318,6 +330,9 @@ function HomeScreen({ onStart }: { onStart: () => void }) {
           </button>
           <button type="button" onClick={onStart}>
             IMPORTAR CV
+          </button>
+          <button type="button" onClick={onContext}>
+            BASE CONTEXTUAL
           </button>
         </nav>
         <button className="login-btn" type="button">
@@ -372,6 +387,9 @@ function HomeScreen({ onStart }: { onStart: () => void }) {
           </button>
           <button className="sub-cta" onClick={onStart} type="button">
             NAO TEM CV? COLE SEU TEXTO EM 1 MIN →
+          </button>
+          <button className="sub-cta sub-cta--inline" onClick={onContext} type="button">
+            OU MELHORE LINKEDIN, GITHUB E PORTFOLIO SEPARADAMENTE →
           </button>
           <div className="agent-roster">
             <span>
@@ -483,33 +501,35 @@ function ContextScreen({
   form,
   onBack,
   onContinue,
+  onStartResume,
   onUpdate,
 }: {
   contextCompletion: number;
   form: AnalysisInput;
   onBack: () => void;
   onContinue: () => void;
+  onStartResume: () => void;
   onUpdate: (field: keyof AnalysisInput, value: string) => void;
 }) {
   return (
-    <TerminalFrame icon=":C" action="[←] VOLTAR" onAction={onBack}>
+    <TerminalFrame icon=":C" action="[←] HOME" onAction={onBack}>
       <section className="context-step">
         <div className="context-step__left">
-          <p className="kicker">BASE CONTEXTUAL · NOSSA CAMADA PROPRIA</p>
-          <h1>Monte seu dossie publico antes da IA julgar sua candidatura</h1>
+          <p className="kicker">FUNCIONALIDADE EXTRA · BASE CONTEXTUAL</p>
+          <h1>Melhore LinkedIn, GitHub e portfolio fora do fluxo do currículo</h1>
           <p>
-            Cole URLs e contexto. A avaliacao nao faz scraping: ela usa o que voce
-            autoriza aqui para medir posicionamento, prova tecnica e portfolio.
+            Esta area serve para preparar seus sinais publicos. O fluxo principal de
+            importar curriculo vai direto para a vaga, como no Curricu.lol.
           </p>
           <div className="context-meter">
             <span>FONTES CONECTADAS</span>
             <strong>{contextCompletion}/3</strong>
           </div>
           <button className="hero-cta hero-cta--compact" onClick={onContinue} type="button">
-            &gt; PROXIMO PASSO — ADICIONAR VAGA
+            &gt; SALVAR BASE CONTEXTUAL
           </button>
-          <button className="sub-cta" onClick={onContinue} type="button">
-            CONTINUAR SEM LINKS →
+          <button className="sub-cta" onClick={onStartResume} type="button">
+            IMPORTAR CURRICULO AGORA →
           </button>
         </div>
         <div className="context-fields">
