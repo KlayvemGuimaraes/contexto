@@ -10,13 +10,39 @@ import {
   useState,
 } from "react";
 import type { AnalysisInput, AnalysisResult, SourceLabel, SourceReview } from "@/src/lib/analysis";
+import type {
+  CertificationInput,
+  CertificationResult,
+  ProjectIdeasInput,
+  ProjectIdeasResult,
+  PublicProfileInput,
+  PublicProfileKind,
+  PublicProfileResult,
+} from "@/src/lib/career-tools";
 
-type Step = "home" | "upload" | "context" | "job" | "processing" | "result";
+type Step =
+  | "home"
+  | "upload"
+  | "context"
+  | "linkedin"
+  | "github"
+  | "certifications"
+  | "projects"
+  | "job"
+  | "processing"
+  | "result";
 type UploadStatus = "idle" | "dragging" | "uploading" | "done" | "error";
+type ToolStatus = "idle" | "loading" | "done" | "error";
 
 type AnalyzeResponse = {
   mode: "live" | "demo";
   analysis: AnalysisResult;
+  error?: string;
+};
+
+type ToolResponse<T> = {
+  mode: "live" | "demo";
+  result: T;
   error?: string;
 };
 
@@ -36,6 +62,29 @@ const emptyInput: AnalysisInput = {
   portfolioUrl: "",
   portfolioContext: "",
   jobDescription: "",
+};
+
+const emptyPublicProfileInput: PublicProfileInput = {
+  url: "",
+  context: "",
+  targetRole: "",
+};
+
+const emptyCertificationInput: CertificationInput = {
+  seniority: "",
+  targetArea: "",
+  currentStack: "",
+  careerGoal: "",
+  weeklyHours: "",
+  budget: "",
+};
+
+const emptyProjectIdeasInput: ProjectIdeasInput = {
+  seniority: "",
+  targetRole: "",
+  stack: "",
+  weeklyHours: "",
+  portfolioGoal: "",
 };
 
 const sourceAbbreviations: Record<SourceLabel, string> = {
@@ -92,6 +141,29 @@ export default function Home() {
   const [analysisError, setAnalysisError] = useState("");
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
   const [processingProgress, setProcessingProgress] = useState(0);
+  const [linkedinForm, setLinkedinForm] = useState<PublicProfileInput>({
+    ...emptyPublicProfileInput,
+    targetRole: "cargo alvo",
+  });
+  const [githubForm, setGithubForm] = useState<PublicProfileInput>({
+    ...emptyPublicProfileInput,
+    targetRole: "cargo alvo",
+  });
+  const [certificationForm, setCertificationForm] = useState<CertificationInput>(emptyCertificationInput);
+  const [projectForm, setProjectForm] = useState<ProjectIdeasInput>(emptyProjectIdeasInput);
+  const [linkedinResult, setLinkedinResult] = useState<ToolResponse<PublicProfileResult> | null>(null);
+  const [githubResult, setGithubResult] = useState<ToolResponse<PublicProfileResult> | null>(null);
+  const [certificationResult, setCertificationResult] =
+    useState<ToolResponse<CertificationResult> | null>(null);
+  const [projectResult, setProjectResult] = useState<ToolResponse<ProjectIdeasResult> | null>(null);
+  const [linkedinStatus, setLinkedinStatus] = useState<ToolStatus>("idle");
+  const [githubStatus, setGithubStatus] = useState<ToolStatus>("idle");
+  const [certificationStatus, setCertificationStatus] = useState<ToolStatus>("idle");
+  const [projectStatus, setProjectStatus] = useState<ToolStatus>("idle");
+  const [linkedinError, setLinkedinError] = useState("");
+  const [githubError, setGithubError] = useState("");
+  const [certificationError, setCertificationError] = useState("");
+  const [projectError, setProjectError] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const contextCompletion = useMemo(() => {
@@ -112,6 +184,16 @@ export default function Home() {
 
   const canContinueResume = form.resume.trim().length >= 30 || manualResume.trim().length >= 30;
   const canAnalyze = form.resume.trim().length >= 20 && form.jobDescription.trim().length >= 20;
+  const canAnalyzeLinkedin =
+    linkedinForm.context.trim().length >= 20 && linkedinForm.targetRole.trim().length >= 3;
+  const canAnalyzeGithub =
+    githubForm.context.trim().length >= 20 && githubForm.targetRole.trim().length >= 3;
+  const canRecommendCertification =
+    certificationForm.seniority.trim().length >= 2 &&
+    certificationForm.targetArea.trim().length >= 3 &&
+    certificationForm.careerGoal.trim().length >= 5;
+  const canRecommendProjects =
+    projectForm.targetRole.trim().length >= 3 && projectForm.stack.trim().length >= 3;
 
   useEffect(() => {
     if (step !== "processing") {
@@ -130,6 +212,22 @@ export default function Home() {
     setForm((current) => ({ ...current, [field]: value }));
   }
 
+  function updateLinkedinField(field: keyof PublicProfileInput, value: string) {
+    setLinkedinForm((current) => ({ ...current, [field]: value }));
+  }
+
+  function updateGithubField(field: keyof PublicProfileInput, value: string) {
+    setGithubForm((current) => ({ ...current, [field]: value }));
+  }
+
+  function updateCertificationField(field: keyof CertificationInput, value: string) {
+    setCertificationForm((current) => ({ ...current, [field]: value }));
+  }
+
+  function updateProjectField(field: keyof ProjectIdeasInput, value: string) {
+    setProjectForm((current) => ({ ...current, [field]: value }));
+  }
+
   function resetFlow() {
     setStep("home");
     setForm(emptyInput);
@@ -140,6 +238,110 @@ export default function Home() {
     setAnalysisError("");
     setResult(null);
     setProcessingProgress(0);
+  }
+
+  async function submitPublicProfile(kind: PublicProfileKind, event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const isLinkedin = kind === "linkedin";
+    const input = isLinkedin ? linkedinForm : githubForm;
+    const canSubmit = isLinkedin ? canAnalyzeLinkedin : canAnalyzeGithub;
+    const setStatus = isLinkedin ? setLinkedinStatus : setGithubStatus;
+    const setError = isLinkedin ? setLinkedinError : setGithubError;
+
+    if (!canSubmit) {
+      return;
+    }
+
+    setStatus("loading");
+    setError("");
+
+    try {
+      const response = await fetch(`/api/analyze-${kind}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...input, forceDemo: false }),
+      });
+      const payload = (await response.json()) as ToolResponse<PublicProfileResult> & {
+        error?: string;
+      };
+
+      if (!response.ok || !payload.result) {
+        throw new Error(payload.error ?? "Falha ao analisar perfil.");
+      }
+
+      if (isLinkedin) {
+        setLinkedinResult(payload);
+      } else {
+        setGithubResult(payload);
+      }
+      setStatus("done");
+    } catch (error) {
+      setStatus("error");
+      setError(error instanceof Error ? error.message : "Falha inesperada.");
+    }
+  }
+
+  async function submitCertification(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canRecommendCertification) {
+      return;
+    }
+
+    setCertificationStatus("loading");
+    setCertificationError("");
+
+    try {
+      const response = await fetch("/api/recommend-certifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...certificationForm, forceDemo: false }),
+      });
+      const payload = (await response.json()) as ToolResponse<CertificationResult> & {
+        error?: string;
+      };
+
+      if (!response.ok || !payload.result) {
+        throw new Error(payload.error ?? "Falha ao recomendar certificações.");
+      }
+
+      setCertificationResult(payload);
+      setCertificationStatus("done");
+    } catch (error) {
+      setCertificationStatus("error");
+      setCertificationError(error instanceof Error ? error.message : "Falha inesperada.");
+    }
+  }
+
+  async function submitProjects(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canRecommendProjects) {
+      return;
+    }
+
+    setProjectStatus("loading");
+    setProjectError("");
+
+    try {
+      const response = await fetch("/api/recommend-projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...projectForm, forceDemo: false }),
+      });
+      const payload = (await response.json()) as ToolResponse<ProjectIdeasResult> & {
+        error?: string;
+      };
+
+      if (!response.ok || !payload.result) {
+        throw new Error(payload.error ?? "Falha ao recomendar projetos.");
+      }
+
+      setProjectResult(payload);
+      setProjectStatus("done");
+    } catch (error) {
+      setProjectStatus("error");
+      setProjectError(error instanceof Error ? error.message : "Falha inesperada.");
+    }
   }
 
   async function handleFile(file: File) {
@@ -245,8 +447,61 @@ export default function Home() {
     <main className={`app app--${step}`}>
       {step === "home" ? (
         <HomeScreen
-          onContext={() => setStep("context")}
+          onGithub={() => setStep("github")}
+          onLinkedin={() => setStep("linkedin")}
+          onCertifications={() => setStep("certifications")}
+          onProjects={() => setStep("projects")}
           onStart={() => setStep("upload")}
+        />
+      ) : null}
+      {step === "linkedin" ? (
+        <PublicProfileScreen
+          canSubmit={canAnalyzeLinkedin}
+          error={linkedinError}
+          form={linkedinForm}
+          kind="linkedin"
+          onBack={() => setStep("home")}
+          onSubmit={(event) => void submitPublicProfile("linkedin", event)}
+          onUpdate={updateLinkedinField}
+          result={linkedinResult}
+          status={linkedinStatus}
+        />
+      ) : null}
+      {step === "github" ? (
+        <PublicProfileScreen
+          canSubmit={canAnalyzeGithub}
+          error={githubError}
+          form={githubForm}
+          kind="github"
+          onBack={() => setStep("home")}
+          onSubmit={(event) => void submitPublicProfile("github", event)}
+          onUpdate={updateGithubField}
+          result={githubResult}
+          status={githubStatus}
+        />
+      ) : null}
+      {step === "certifications" ? (
+        <CertificationScreen
+          canSubmit={canRecommendCertification}
+          error={certificationError}
+          form={certificationForm}
+          onBack={() => setStep("home")}
+          onSubmit={(event) => void submitCertification(event)}
+          onUpdate={updateCertificationField}
+          result={certificationResult}
+          status={certificationStatus}
+        />
+      ) : null}
+      {step === "projects" ? (
+        <ProjectIdeasScreen
+          canSubmit={canRecommendProjects}
+          error={projectError}
+          form={projectForm}
+          onBack={() => setStep("home")}
+          onSubmit={(event) => void submitProjects(event)}
+          onUpdate={updateProjectField}
+          result={projectResult}
+          status={projectStatus}
         />
       ) : null}
       {step === "upload" ? (
@@ -311,10 +566,16 @@ export default function Home() {
 }
 
 function HomeScreen({
-  onContext,
+  onCertifications,
+  onGithub,
+  onLinkedin,
+  onProjects,
   onStart,
 }: {
-  onContext: () => void;
+  onCertifications: () => void;
+  onGithub: () => void;
+  onLinkedin: () => void;
+  onProjects: () => void;
   onStart: () => void;
 }) {
   return (
@@ -331,8 +592,11 @@ function HomeScreen({
           <button type="button" onClick={onStart}>
             IMPORTAR CV
           </button>
-          <button type="button" onClick={onContext}>
-            BASE CONTEXTUAL
+          <button type="button" onClick={onCertifications}>
+            CERTIFICACOES
+          </button>
+          <button type="button" onClick={onProjects}>
+            PROJETOS
           </button>
         </nav>
         <button className="login-btn" type="button">
@@ -388,9 +652,33 @@ function HomeScreen({
           <button className="sub-cta" onClick={onStart} type="button">
             NAO TEM CV? COLE SEU TEXTO EM 1 MIN →
           </button>
-          <button className="sub-cta sub-cta--inline" onClick={onContext} type="button">
-            OU MELHORE LINKEDIN, GITHUB E PORTFOLIO SEPARADAMENTE →
-          </button>
+          <div className="module-tabs" aria-label="Modulos do hub">
+            <button onClick={onStart} type="button">
+              <b>01</b>
+              Curriculo
+              <span>Upload + vaga + diagnostico</span>
+            </button>
+            <button onClick={onLinkedin} type="button">
+              <b>02</b>
+              LinkedIn
+              <span>Headline, About e narrativa</span>
+            </button>
+            <button onClick={onGithub} type="button">
+              <b>03</b>
+              GitHub
+              <span>Repos, README e prova tecnica</span>
+            </button>
+            <button onClick={onCertifications} type="button">
+              <b>04</b>
+              Certificacoes
+              <span>Proxima credencial ideal</span>
+            </button>
+            <button onClick={onProjects} type="button">
+              <b>05</b>
+              Projetos
+              <span>Ideias para portfolio e CV</span>
+            </button>
+          </div>
           <div className="agent-roster">
             <span>
               <b>PRISMA</b>
@@ -570,6 +858,241 @@ function ContextScreen({
             onContextChange={(value) => onUpdate("portfolioContext", value)}
           />
         </div>
+      </section>
+    </TerminalFrame>
+  );
+}
+
+function PublicProfileScreen({
+  canSubmit,
+  error,
+  form,
+  kind,
+  onBack,
+  onSubmit,
+  onUpdate,
+  result,
+  status,
+}: {
+  canSubmit: boolean;
+  error: string;
+  form: PublicProfileInput;
+  kind: PublicProfileKind;
+  onBack: () => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onUpdate: (field: keyof PublicProfileInput, value: string) => void;
+  result: ToolResponse<PublicProfileResult> | null;
+  status: ToolStatus;
+}) {
+  const isLinkedin = kind === "linkedin";
+  const title = isLinkedin ? "Analise seu LinkedIn" : "Analise seu GitHub";
+  const description = isLinkedin
+    ? "Cole seu perfil publico, headline, About e experiencias principais para gerar uma versao mais forte."
+    : "Cole repos, README, stack e projetos fixados para transformar GitHub em prova tecnica.";
+
+  return (
+    <TerminalFrame icon={isLinkedin ? "LI" : "GH"} action="[←] HUB" onAction={onBack}>
+      <section className="tool-screen">
+        <form className="tool-form" onSubmit={onSubmit}>
+          <p className="kicker">{isLinkedin ? "MODULO 02" : "MODULO 03"} · ANALISE SEPARADA</p>
+          <h1>{title}</h1>
+          <p>{description}</p>
+          <ToolField
+            label="URL"
+            onChange={(value) => onUpdate("url", value)}
+            placeholder={isLinkedin ? "https://linkedin.com/in/seu-perfil" : "https://github.com/seu-user"}
+            value={form.url}
+          />
+          <ToolField
+            label="CARGO OU OBJETIVO ALVO"
+            onChange={(value) => onUpdate("targetRole", value)}
+            placeholder="Exemplo: Desenvolvedor Frontend React Junior"
+            value={form.targetRole}
+          />
+          <ToolField
+            label="CONTEXTO COLADO"
+            multiline
+            onChange={(value) => onUpdate("context", value)}
+            placeholder={
+              isLinkedin
+                ? "Cole headline, About, experiencias e destaques do perfil..."
+                : "Cole repos principais, README, projetos fixados, stacks e observacoes..."
+            }
+            value={form.context}
+          />
+          <button className="job-submit" disabled={!canSubmit || status === "loading"} type="submit">
+            {status === "loading" ? "ANALISANDO..." : "GERAR ANALISE →"}
+          </button>
+          {error ? <p className="upload-error">{error}</p> : null}
+        </form>
+
+        <aside className="tool-result">
+          <ToolModeBadge mode={result?.mode} status={status} />
+          {result ? <PublicProfileResultPanel result={result.result} /> : <EmptyToolState />}
+        </aside>
+      </section>
+    </TerminalFrame>
+  );
+}
+
+function CertificationScreen({
+  canSubmit,
+  error,
+  form,
+  onBack,
+  onSubmit,
+  onUpdate,
+  result,
+  status,
+}: {
+  canSubmit: boolean;
+  error: string;
+  form: CertificationInput;
+  onBack: () => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onUpdate: (field: keyof CertificationInput, value: string) => void;
+  result: ToolResponse<CertificationResult> | null;
+  status: ToolStatus;
+}) {
+  return (
+    <TerminalFrame icon="CT" action="[←] HUB" onAction={onBack}>
+      <section className="tool-screen">
+        <form className="tool-form" onSubmit={onSubmit}>
+          <p className="kicker">MODULO 04 · CERTIFICACOES</p>
+          <h1>Descubra a certificacao certa para seu momento</h1>
+          <p>
+            A recomendacao considera senioridade, area alvo, stack, objetivo, tempo e
+            orcamento. A ideia e evitar certificacao por hype.
+          </p>
+          <div className="tool-grid">
+            <ToolField
+              label="SENIORIDADE"
+              onChange={(value) => onUpdate("seniority", value)}
+              placeholder="Junior, pleno, transicao..."
+              value={form.seniority}
+            />
+            <ToolField
+              label="AREA DE INTERESSE"
+              onChange={(value) => onUpdate("targetArea", value)}
+              placeholder="Frontend, dados, cloud, IA..."
+              value={form.targetArea}
+            />
+          </div>
+          <ToolField
+            label="STACK ATUAL"
+            onChange={(value) => onUpdate("currentStack", value)}
+            placeholder="React, TypeScript, Node.js..."
+            value={form.currentStack}
+          />
+          <ToolField
+            label="OBJETIVO DE CARREIRA"
+            multiline
+            onChange={(value) => onUpdate("careerGoal", value)}
+            placeholder="Exemplo: conseguir primeira vaga internacional em frontend..."
+            value={form.careerGoal}
+          />
+          <div className="tool-grid">
+            <ToolField
+              label="TEMPO SEMANAL"
+              onChange={(value) => onUpdate("weeklyHours", value)}
+              placeholder="6 horas"
+              value={form.weeklyHours}
+            />
+            <ToolField
+              label="ORCAMENTO"
+              onChange={(value) => onUpdate("budget", value)}
+              placeholder="ate 500 reais"
+              value={form.budget}
+            />
+          </div>
+          <button className="job-submit" disabled={!canSubmit || status === "loading"} type="submit">
+            {status === "loading" ? "CALCULANDO..." : "RECOMENDAR CERTIFICACAO →"}
+          </button>
+          {error ? <p className="upload-error">{error}</p> : null}
+        </form>
+
+        <aside className="tool-result">
+          <ToolModeBadge mode={result?.mode} status={status} />
+          {result ? <CertificationResultPanel result={result.result} /> : <EmptyToolState />}
+        </aside>
+      </section>
+    </TerminalFrame>
+  );
+}
+
+function ProjectIdeasScreen({
+  canSubmit,
+  error,
+  form,
+  onBack,
+  onSubmit,
+  onUpdate,
+  result,
+  status,
+}: {
+  canSubmit: boolean;
+  error: string;
+  form: ProjectIdeasInput;
+  onBack: () => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onUpdate: (field: keyof ProjectIdeasInput, value: string) => void;
+  result: ToolResponse<ProjectIdeasResult> | null;
+  status: ToolStatus;
+}) {
+  return (
+    <TerminalFrame icon="PJ" action="[←] HUB" onAction={onBack}>
+      <section className="tool-screen">
+        <form className="tool-form" onSubmit={onSubmit}>
+          <p className="kicker">MODULO 05 · PROJETOS</p>
+          <h1>Gere projetos que fortalecem curriculo e GitHub</h1>
+          <p>
+            A IA sugere projetos que viram prova tecnica, README, portfolio e bullet de
+            curriculo.
+          </p>
+          <div className="tool-grid">
+            <ToolField
+              label="SENIORIDADE"
+              onChange={(value) => onUpdate("seniority", value)}
+              placeholder="Junior, pleno, transicao..."
+              value={form.seniority}
+            />
+            <ToolField
+              label="CARGO ALVO"
+              onChange={(value) => onUpdate("targetRole", value)}
+              placeholder="Frontend React"
+              value={form.targetRole}
+            />
+          </div>
+          <ToolField
+            label="STACK"
+            onChange={(value) => onUpdate("stack", value)}
+            placeholder="React, TypeScript, APIs REST..."
+            value={form.stack}
+          />
+          <div className="tool-grid">
+            <ToolField
+              label="TEMPO SEMANAL"
+              onChange={(value) => onUpdate("weeklyHours", value)}
+              placeholder="8 horas"
+              value={form.weeklyHours}
+            />
+            <ToolField
+              label="OBJETIVO DO PORTFOLIO"
+              onChange={(value) => onUpdate("portfolioGoal", value)}
+              placeholder="provar produto, UI, backend..."
+              value={form.portfolioGoal}
+            />
+          </div>
+          <button className="job-submit" disabled={!canSubmit || status === "loading"} type="submit">
+            {status === "loading" ? "GERANDO..." : "GERAR IDEIAS DE PROJETOS →"}
+          </button>
+          {error ? <p className="upload-error">{error}</p> : null}
+        </form>
+
+        <aside className="tool-result">
+          <ToolModeBadge mode={result?.mode} status={status} />
+          {result ? <ProjectIdeasResultPanel result={result.result} /> : <EmptyToolState />}
+        </aside>
       </section>
     </TerminalFrame>
   );
@@ -938,6 +1461,159 @@ function ActionList({ title, values }: { title: string; values: string[] }) {
       {values.slice(0, 2).map((value) => (
         <p key={value}>▸ {value}</p>
       ))}
+    </div>
+  );
+}
+
+function ToolField({
+  label,
+  multiline = false,
+  onChange,
+  placeholder,
+  value,
+}: {
+  label: string;
+  multiline?: boolean;
+  onChange: (value: string) => void;
+  placeholder: string;
+  value: string;
+}) {
+  return (
+    <label className="tool-field">
+      <span>{label}</span>
+      {multiline ? (
+        <textarea
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          value={value}
+        />
+      ) : (
+        <input
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          type="text"
+          value={value}
+        />
+      )}
+    </label>
+  );
+}
+
+function ToolModeBadge({
+  mode,
+  status,
+}: {
+  mode?: "live" | "demo";
+  status: ToolStatus;
+}) {
+  const statusLabel: Record<ToolStatus, string> = {
+    idle: "AGUARDANDO INPUT",
+    loading: "AGENTES EM EXECUCAO",
+    done: "ANALISE PRONTA",
+    error: "FALHA NA ANALISE",
+  };
+
+  return (
+    <div className="tool-mode">
+      <span>{statusLabel[status]}</span>
+      <strong>{mode === "live" ? "OPENAI LIVE" : mode === "demo" ? "DEMO FALLBACK" : "SEM RESULTADO"}</strong>
+    </div>
+  );
+}
+
+function EmptyToolState() {
+  return (
+    <div className="empty-tool">
+      <span>◇</span>
+      <h2>Resultado aparece aqui</h2>
+      <p>
+        Cole contexto real e execute o modulo. A resposta usa apenas o que voce
+        fornecer, sem scraping automatico.
+      </p>
+    </div>
+  );
+}
+
+function PublicProfileResultPanel({ result }: { result: PublicProfileResult }) {
+  return (
+    <div className="tool-result-panel">
+      <div className="tool-score">
+        <strong>{result.score}</strong>
+        <span>/100</span>
+      </div>
+      <p>{result.summary}</p>
+      <ActionList title="FORCAS" values={result.strengths} />
+      <ActionList title="LACUNAS" values={result.gaps} />
+      <ActionList title="ACOES" values={result.actions} />
+      <div className="tool-snippet">
+        <strong>VERSAO SUGERIDA</strong>
+        <blockquote>{result.rewrittenProfile}</blockquote>
+      </div>
+    </div>
+  );
+}
+
+function CertificationResultPanel({ result }: { result: CertificationResult }) {
+  return (
+    <div className="tool-result-panel">
+      <div className="tool-score">
+        <strong>{result.fitScore}</strong>
+        <span>/100 FIT</span>
+      </div>
+      <h2>{result.recommendedCertification}</h2>
+      <p>{result.reason}</p>
+      <ActionList title="ALTERNATIVAS" values={result.alternatives} />
+      <ActionList title="NAO VALE SE" values={result.notWorthItIf} />
+      <div className="tool-snippet">
+        <strong>PLANO DE ESTUDO</strong>
+        <ol className="tool-ordered">
+          {result.studyPlan.slice(0, 5).map((item, index) => (
+            <li key={item}>
+              <span>{String(index + 1).padStart(2, "0")}</span>
+              {item}
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className="tool-snippet">
+        <strong>SNIPPET PARA CV</strong>
+        <blockquote>{result.resumeSnippet}</blockquote>
+      </div>
+      <div className="tool-snippet">
+        <strong>SNIPPET PARA LINKEDIN</strong>
+        <blockquote>{result.linkedinSnippet}</blockquote>
+      </div>
+    </div>
+  );
+}
+
+function ProjectIdeasResultPanel({ result }: { result: ProjectIdeasResult }) {
+  return (
+    <div className="tool-result-panel">
+      <p>{result.summary}</p>
+      <div className="project-ideas">
+        {result.ideas.map((idea, index) => (
+          <article className="project-idea" key={idea.title}>
+            <span>{String(index + 1).padStart(2, "0")}</span>
+            <h2>{idea.title}</h2>
+            <p>{idea.objective}</p>
+            <ActionList title="FEATURES" values={idea.features} />
+            <ActionList title="STACK" values={idea.stack} />
+            <div className="tool-snippet">
+              <strong>README</strong>
+              <blockquote>{idea.readmeAngle}</blockquote>
+            </div>
+            <div className="tool-snippet">
+              <strong>APRESENTACAO</strong>
+              <blockquote>{idea.presentation}</blockquote>
+            </div>
+          </article>
+        ))}
+      </div>
+      <div className="tool-snippet tool-snippet--next">
+        <strong>PROXIMA ACAO</strong>
+        <blockquote>{result.nextAction}</blockquote>
+      </div>
     </div>
   );
 }

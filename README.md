@@ -1,6 +1,6 @@
 # Context.cv
 
-MVP de hackathon inspirado no Curriculol: uma UI terminal premium que começa pelo upload do curriculo e cruza CV, LinkedIn, GitHub, portfolio e vaga-alvo em um plano de candidatura contextual.
+MVP de hackathon inspirado no Curriculol: uma UI terminal premium que começa pelo upload do curriculo e transforma o perfil profissional em um hub de melhoria de candidatura.
 
 ## Rodar localmente
 
@@ -18,7 +18,24 @@ Acesse `http://localhost:3000`.
 3. Descricao da vaga com templates laterais.
 4. Loading teatral com 3 agentes.
 5. Resultado com score, lacunas, fontes e snippets.
-6. Funcionalidade separada: Base Contextual para melhorar LinkedIn, GitHub e portfolio.
+6. Modulos separados para LinkedIn, GitHub, certificacoes e ideias de projetos.
+
+## Modulos
+
+- Analise de curriculo: fluxo principal com upload, vaga e diagnostico.
+- Analise de LinkedIn: headline, About, narrativa e acoes de melhoria.
+- Analise de GitHub: repos, README, stack, provas tecnicas e lacunas.
+- Recomendacao de certificacoes: senioridade, area, stack, objetivo, tempo e orcamento.
+- Recomendacao de projetos: ideias para fortalecer curriculo, GitHub e portfolio.
+
+## Rotas de API
+
+- `POST /api/analyze`
+- `POST /api/analyze-linkedin`
+- `POST /api/analyze-github`
+- `POST /api/recommend-certifications`
+- `POST /api/recommend-projects`
+- `POST /api/extract-resume`
 
 ## IA
 
